@@ -4,10 +4,12 @@ from app.core.config import get_settings
 from app.db.seed import seed_demo_data
 from app.db.session import AsyncSessionLocal, Base, engine
 from app.routers import admin, ai, ambulances, analytics, auth, hospitals, incidents, notifications, ws
+from app.services.ai_bridge import get_model_health_info
 from app.services.realtime import realtime_hub
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 
 @asynccontextmanager
@@ -51,8 +53,19 @@ def create_app() -> FastAPI:
 
     @app.get("/health")
     async def health():
+        db_ok = False
+        try:
+            async with AsyncSessionLocal() as session:
+                await session.execute(text("SELECT 1"))
+                db_ok = True
+        except Exception:
+            db_ok = False
+
+        ai_info = get_model_health_info()
         return {
-            "status": "ok",
+            "status": "ok" if db_ok else "degraded",
+            "database": "connected" if db_ok else "unreachable",
+            "ai_artifact_loaded": ai_info["artifact_loaded"],
             "demo_mode": settings.demo_mode,
             "ws_connections": realtime_hub.active_count,
         }

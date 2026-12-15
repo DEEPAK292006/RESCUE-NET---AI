@@ -14,9 +14,12 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    Uuid,
 )
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+UUID_STR = Uuid(as_uuid=False)
 
 
 def _uuid() -> str:
@@ -115,10 +118,18 @@ class PredictionClass(str, enum.Enum):
     POSSIBLE_COLLISION = "possible_collision"
 
 
+def _pg_enum(enum_cls: type[enum.Enum], pg_name: str) -> SAEnum:
+    return SAEnum(
+        enum_cls,
+        name=pg_name,
+        values_callable=lambda e: [m.value for m in e],
+    )
+
+
 class Hospital(Base):
     __tablename__ = "hospitals"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    id: Mapped[str] = mapped_column(UUID_STR, primary_key=True, default=_uuid)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     address: Mapped[str] = mapped_column(Text, nullable=False)
     city: Mapped[str] = mapped_column(String(120), nullable=False)
@@ -127,12 +138,12 @@ class Hospital(Base):
     contact_phone: Mapped[str] = mapped_column(String(32), nullable=False)
     contact_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     integration_status: Mapped[HospitalIntegrationStatus] = mapped_column(
-        SAEnum(HospitalIntegrationStatus, values_callable=lambda e: [m.value for m in e]),
+        _pg_enum(HospitalIntegrationStatus, "hospital_integration_status"),
         default=HospitalIntegrationStatus.NOT_CONNECTED,
         nullable=False,
     )
     capacity_status: Mapped[HospitalCapacityStatus] = mapped_column(
-        SAEnum(HospitalCapacityStatus, values_callable=lambda e: [m.value for m in e]),
+        _pg_enum(HospitalCapacityStatus, "hospital_capacity_status"),
         default=HospitalCapacityStatus.UNKNOWN,
         nullable=False,
     )
@@ -153,19 +164,19 @@ class Hospital(Base):
 class Profile(Base):
     __tablename__ = "profiles"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    id: Mapped[str] = mapped_column(UUID_STR, primary_key=True, default=_uuid)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     full_name: Mapped[str] = mapped_column(String(160), nullable=False)
     phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
     role: Mapped[UserRole] = mapped_column(
-        SAEnum(UserRole, values_callable=lambda e: [m.value for m in e]),
+        _pg_enum(UserRole, "user_role"),
         default=UserRole.CITIZEN,
         index=True,
         nullable=False,
     )
     hospital_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("hospitals.id", ondelete="SET NULL"), nullable=True
+        UUID_STR, ForeignKey("hospitals.id", ondelete="SET NULL"), nullable=True
     )
     blood_type: Mapped[str | None] = mapped_column(String(8), nullable=True)
     medical_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -181,9 +192,9 @@ class EmergencyContact(Base):
     __tablename__ = "emergency_contacts"
     __table_args__ = (UniqueConstraint("user_id", "phone", name="uq_contact_user_phone"),)
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    id: Mapped[str] = mapped_column(UUID_STR, primary_key=True, default=_uuid)
     user_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("profiles.id", ondelete="CASCADE"), index=True, nullable=False
+        UUID_STR, ForeignKey("profiles.id", ondelete="CASCADE"), index=True, nullable=False
     )
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     phone: Mapped[str] = mapped_column(String(32), nullable=False)
@@ -196,9 +207,9 @@ class EmergencyContact(Base):
 class Vehicle(Base):
     __tablename__ = "vehicles"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    id: Mapped[str] = mapped_column(UUID_STR, primary_key=True, default=_uuid)
     user_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("profiles.id", ondelete="CASCADE"), index=True, nullable=False
+        UUID_STR, ForeignKey("profiles.id", ondelete="CASCADE"), index=True, nullable=False
     )
     vehicle_type: Mapped[str] = mapped_column(String(40), nullable=False)
     make_model: Mapped[str | None] = mapped_column(String(120), nullable=True)
@@ -212,9 +223,9 @@ class DeviceRegistration(Base):
     __tablename__ = "device_registrations"
     __table_args__ = (UniqueConstraint("user_id", "push_token", name="uq_device_user_token"),)
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    id: Mapped[str] = mapped_column(UUID_STR, primary_key=True, default=_uuid)
     user_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("profiles.id", ondelete="CASCADE"), index=True, nullable=False
+        UUID_STR, ForeignKey("profiles.id", ondelete="CASCADE"), index=True, nullable=False
     )
     platform: Mapped[str] = mapped_column(String(24), nullable=False)
     push_token: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -229,23 +240,23 @@ class Incident(Base):
     __tablename__ = "incidents"
     __table_args__ = (Index("idx_incidents_status_created", "status", "created_at"),)
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    id: Mapped[str] = mapped_column(UUID_STR, primary_key=True, default=_uuid)
     reporter_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("profiles.id", ondelete="RESTRICT"), index=True, nullable=False
+        UUID_STR, ForeignKey("profiles.id", ondelete="RESTRICT"), index=True, nullable=False
     )
     idempotency_key: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
     status: Mapped[IncidentStatus] = mapped_column(
-        SAEnum(IncidentStatus, values_callable=lambda e: [m.value for m in e]),
+        _pg_enum(IncidentStatus, "incident_status"),
         default=IncidentStatus.ACTIVE_SOS,
         nullable=False,
     )
     severity: Mapped[IncidentSeverity] = mapped_column(
-        SAEnum(IncidentSeverity, values_callable=lambda e: [m.value for m in e]),
+        _pg_enum(IncidentSeverity, "incident_severity"),
         default=IncidentSeverity.HIGH,
         nullable=False,
     )
     detection_source: Mapped[DetectionSource] = mapped_column(
-        SAEnum(DetectionSource, values_callable=lambda e: [m.value for m in e]),
+        _pg_enum(DetectionSource, "detection_source"),
         nullable=False,
     )
     latitude: Mapped[float] = mapped_column(Float, nullable=False)
@@ -265,13 +276,13 @@ class Incident(Base):
 class SensorEvent(Base):
     __tablename__ = "sensor_events"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    id: Mapped[str] = mapped_column(UUID_STR, primary_key=True, default=_uuid)
     incident_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("incidents.id", ondelete="CASCADE"), index=True, nullable=True
+        UUID_STR, ForeignKey("incidents.id", ondelete="CASCADE"), index=True, nullable=True
     )
-    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False)
+    user_id: Mapped[str] = mapped_column(UUID_STR, ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False)
     device_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("device_registrations.id", ondelete="SET NULL"), nullable=True
+        UUID_STR, ForeignKey("device_registrations.id", ondelete="SET NULL"), nullable=True
     )
     sampling_hz: Mapped[float] = mapped_column(Float, nullable=False)
     window_size: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -286,17 +297,17 @@ class SensorEvent(Base):
 class AiPrediction(Base):
     __tablename__ = "ai_predictions"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    id: Mapped[str] = mapped_column(UUID_STR, primary_key=True, default=_uuid)
     incident_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("incidents.id", ondelete="CASCADE"), index=True, nullable=True
+        UUID_STR, ForeignKey("incidents.id", ondelete="CASCADE"), index=True, nullable=True
     )
     sensor_event_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("sensor_events.id", ondelete="SET NULL"), nullable=True
+        UUID_STR, ForeignKey("sensor_events.id", ondelete="SET NULL"), nullable=True
     )
     model_name: Mapped[str] = mapped_column(String(120), nullable=False)
     model_version: Mapped[str] = mapped_column(String(64), nullable=False)
     predicted_class: Mapped[PredictionClass] = mapped_column(
-        SAEnum(PredictionClass, values_callable=lambda e: [m.value for m in e]),
+        _pg_enum(PredictionClass, "prediction_class"),
         nullable=False,
     )
     confidence_score: Mapped[float] = mapped_column(Float, nullable=False)
@@ -313,8 +324,8 @@ class HospitalCapability(Base):
     __tablename__ = "hospital_capabilities"
     __table_args__ = (UniqueConstraint("hospital_id", "department_name", name="uq_hospital_dept"),)
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
-    hospital_id: Mapped[str] = mapped_column(String(36), ForeignKey("hospitals.id", ondelete="CASCADE"), nullable=False)
+    id: Mapped[str] = mapped_column(UUID_STR, primary_key=True, default=_uuid)
+    hospital_id: Mapped[str] = mapped_column(UUID_STR, ForeignKey("hospitals.id", ondelete="CASCADE"), nullable=False)
     department_name: Mapped[str] = mapped_column(String(120), nullable=False)
     trauma_level: Mapped[str | None] = mapped_column(String(32), nullable=True)
     specialists_available: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
@@ -330,14 +341,14 @@ class HospitalCapability(Base):
 class Ambulance(Base):
     __tablename__ = "ambulances"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    id: Mapped[str] = mapped_column(UUID_STR, primary_key=True, default=_uuid)
     hospital_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("hospitals.id", ondelete="SET NULL"), nullable=True
+        UUID_STR, ForeignKey("hospitals.id", ondelete="SET NULL"), nullable=True
     )
     unit_code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
     vehicle_type: Mapped[str] = mapped_column(String(64), default="ALS", nullable=False)
     status: Mapped[AmbulanceStatus] = mapped_column(
-        SAEnum(AmbulanceStatus, values_callable=lambda e: [m.value for m in e]),
+        _pg_enum(AmbulanceStatus, "ambulance_status"),
         default=AmbulanceStatus.AVAILABLE,
         index=True,
         nullable=False,
@@ -356,13 +367,11 @@ class Ambulance(Base):
 class AmbulanceOperator(Base):
     __tablename__ = "ambulance_operators"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    id: Mapped[str] = mapped_column(UUID_STR, primary_key=True, default=_uuid)
     profile_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("profiles.id", ondelete="CASCADE"), unique=True, nullable=False
+        UUID_STR, ForeignKey("profiles.id", ondelete="CASCADE"), unique=True, nullable=False
     )
-    ambulance_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("ambulances.id", ondelete="CASCADE"), nullable=False
-    )
+    ambulance_id: Mapped[str] = mapped_column(UUID_STR, ForeignKey("ambulances.id", ondelete="CASCADE"), nullable=False)
     license_number: Mapped[str] = mapped_column(String(64), nullable=False)
     on_duty: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     shift_label: Mapped[str | None] = mapped_column(String(40), nullable=True)
@@ -372,16 +381,16 @@ class AmbulanceOperator(Base):
 class AmbulanceAssignment(Base):
     __tablename__ = "ambulance_assignments"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    id: Mapped[str] = mapped_column(UUID_STR, primary_key=True, default=_uuid)
     incident_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("incidents.id", ondelete="CASCADE"), index=True, nullable=False
+        UUID_STR, ForeignKey("incidents.id", ondelete="CASCADE"), index=True, nullable=False
     )
     ambulance_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("ambulances.id", ondelete="RESTRICT"), index=True, nullable=False
+        UUID_STR, ForeignKey("ambulances.id", ondelete="RESTRICT"), index=True, nullable=False
     )
-    assigned_by: Mapped[str] = mapped_column(String(36), ForeignKey("profiles.id", ondelete="RESTRICT"), nullable=False)
+    assigned_by: Mapped[str] = mapped_column(UUID_STR, ForeignKey("profiles.id", ondelete="RESTRICT"), nullable=False)
     status: Mapped[AssignmentStatus] = mapped_column(
-        SAEnum(AssignmentStatus, values_callable=lambda e: [m.value for m in e]),
+        _pg_enum(AssignmentStatus, "assignment_status"),
         default=AssignmentStatus.ASSIGNED,
         nullable=False,
     )
@@ -402,23 +411,23 @@ class AmbulanceAssignment(Base):
 class HospitalNotification(Base):
     __tablename__ = "hospital_notifications"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    id: Mapped[str] = mapped_column(UUID_STR, primary_key=True, default=_uuid)
     incident_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("incidents.id", ondelete="CASCADE"), index=True, nullable=False
+        UUID_STR, ForeignKey("incidents.id", ondelete="CASCADE"), index=True, nullable=False
     )
     hospital_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("hospitals.id", ondelete="RESTRICT"), index=True, nullable=False
+        UUID_STR, ForeignKey("hospitals.id", ondelete="RESTRICT"), index=True, nullable=False
     )
-    sent_by: Mapped[str] = mapped_column(String(36), ForeignKey("profiles.id", ondelete="RESTRICT"), nullable=False)
+    sent_by: Mapped[str] = mapped_column(UUID_STR, ForeignKey("profiles.id", ondelete="RESTRICT"), nullable=False)
     status: Mapped[NotificationStatus] = mapped_column(
-        SAEnum(NotificationStatus, values_callable=lambda e: [m.value for m in e]),
+        _pg_enum(NotificationStatus, "notification_status"),
         default=NotificationStatus.SENT,
         nullable=False,
     )
     estimated_arrival_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     readiness_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     acknowledged_by: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+        UUID_STR, ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
     )
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_simulated: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -431,20 +440,20 @@ class HospitalNotification(Base):
 class EmergencyNotification(Base):
     __tablename__ = "emergency_notifications"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    id: Mapped[str] = mapped_column(UUID_STR, primary_key=True, default=_uuid)
     incident_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("incidents.id", ondelete="CASCADE"), index=True, nullable=False
+        UUID_STR, ForeignKey("incidents.id", ondelete="CASCADE"), index=True, nullable=False
     )
     recipient_profile_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+        UUID_STR, ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
     )
     recipient_contact_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("emergency_contacts.id", ondelete="SET NULL"), nullable=True
+        UUID_STR, ForeignKey("emergency_contacts.id", ondelete="SET NULL"), nullable=True
     )
     channel: Mapped[str] = mapped_column(String(32), nullable=False)
     destination: Mapped[str] = mapped_column(String(255), nullable=False)
     status: Mapped[NotificationStatus] = mapped_column(
-        SAEnum(NotificationStatus, values_callable=lambda e: [m.value for m in e]),
+        _pg_enum(NotificationStatus, "notification_status"),
         default=NotificationStatus.PENDING,
         nullable=False,
     )
@@ -459,12 +468,12 @@ class EmergencyNotification(Base):
 class IncidentTimeline(Base):
     __tablename__ = "incident_timeline"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    id: Mapped[str] = mapped_column(UUID_STR, primary_key=True, default=_uuid)
     incident_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("incidents.id", ondelete="CASCADE"), index=True, nullable=False
+        UUID_STR, ForeignKey("incidents.id", ondelete="CASCADE"), index=True, nullable=False
     )
     actor_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+        UUID_STR, ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
     )
     event_type: Mapped[str] = mapped_column(String(64), nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -476,9 +485,9 @@ class IncidentTimeline(Base):
 class AuditLog(Base):
     __tablename__ = "audit_logs"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    id: Mapped[str] = mapped_column(UUID_STR, primary_key=True, default=_uuid)
     actor_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+        UUID_STR, ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
     )
     actor_role: Mapped[str | None] = mapped_column(String(40), nullable=True)
     action: Mapped[str] = mapped_column(String(80), nullable=False)
@@ -495,7 +504,7 @@ class IdempotencyRecord(Base):
 
     key: Mapped[str] = mapped_column(String(128), primary_key=True)
     endpoint: Mapped[str] = mapped_column(String(128), nullable=False)
-    actor_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    actor_id: Mapped[str] = mapped_column(UUID_STR, nullable=False)
     response_status: Mapped[int] = mapped_column(Integer, nullable=False)
     response_body: Mapped[dict] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)

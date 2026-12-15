@@ -1,0 +1,51 @@
+name: RescueNet AI CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-backend-ai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e services/ai-engine[dev]
+          pip install -e services/api[dev]
+      - name: Train reproducible AI artifact
+        run: python -m rescuenet_ai.train
+      - name: Lint Python
+        run: ruff check --ignore E501 services/api/app services/ai-engine/src scripts tests
+      - name: Run pytest suite
+        run: pytest -v
+
+  web-and-mobile-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - name: Install Node workspaces
+        run: npm ci
+      - name: Typecheck shared packages, web, and mobile
+        run: |
+          npm run typecheck:packages
+          npm run typecheck:web
+          npm run typecheck --workspace=@rescuenet/mobile
+      - name: Run Vitest unit tests
+        run: |
+          npm run test:web
+          npm run test --workspace=@rescuenet/mobile
+      - name: Lint and build Next.js web app
+        run: |
+          npm run lint:web
+          npm run build:web

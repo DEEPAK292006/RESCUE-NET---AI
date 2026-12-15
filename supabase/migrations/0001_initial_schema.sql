@@ -370,3 +370,12 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_audit_logs_time ON audit_logs (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS idempotency_records (
+  key VARCHAR(128) PRIMARY KEY,
+  endpoint VARCHAR(128) NOT NULL,
+  actor_id UUID NOT NULL,
+  response_status INTEGER NOT NULL,
+  response_body JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

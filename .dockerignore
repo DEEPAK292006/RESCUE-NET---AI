@@ -1,0 +1,13 @@
+.git/
+.venv/
+node_modules/
+apps/web/.next/
+apps/mobile/.expo/
+*.db
+*.sqlite
+*.sqlite3
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.env.local

@@ -30,6 +30,7 @@ ALTER TABLE hospital_notifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE emergency_notifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE incident_timeline ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE idempotency_records ENABLE ROW LEVEL SECURITY;
 
 -- Profiles
 CREATE POLICY profiles_self_or_coord_read ON profiles
