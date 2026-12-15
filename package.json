@@ -2,6 +2,9 @@
   "name": "rescuenet-ai",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "description": "RescueNet AI — Road Accident Detection & Emergency Response Coordination Platform",
   "workspaces": [
     "packages/*",

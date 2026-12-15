@@ -1,4 +1,5 @@
 import React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   Activity,
@@ -74,10 +75,13 @@ export default function LandingPage() {
             </p>
           </div>
           <div className="overflow-hidden rounded-xl border border-[#D2D2D7] bg-[#F5F5F7]">
-            <img
+            <Image
               src="https://upload.wikimedia.org/wikipedia/commons/5/56/Amrambulance.jpg"
               alt="Emergency ambulance response vehicle photographed in California"
+              width={1200}
+              height={800}
               className="h-80 w-full object-cover"
+              priority
             />
             <div className="border-t border-[#D2D2D7] bg-[#FFFFFF] px-4 py-2.5 text-xs text-[#6E6E73]">
               Photo: Coolcaesar, Wikimedia Commons (CC BY-SA 3.0)
@@ -172,9 +176,11 @@ export default function LandingPage() {
       <section className="border-y border-[#D2D2D7] bg-[#FFFFFF]">
         <div className="mx-auto grid max-w-6xl gap-8 px-6 py-16 md:grid-cols-2">
           <div className="overflow-hidden rounded-xl border border-[#D2D2D7]">
-            <img
+            <Image
               src="https://upload.wikimedia.org/wikipedia/commons/f/f4/EMTs_loading_a_patient.jpg"
               alt="EMTs loading a patient into an ambulance"
+              width={1200}
+              height={800}
               className="h-64 w-full object-cover"
             />
             <div className="p-5">
@@ -187,9 +193,11 @@ export default function LandingPage() {
           </div>
 
           <div className="overflow-hidden rounded-xl border border-[#D2D2D7]">
-            <img
+            <Image
               src="https://upload.wikimedia.org/wikipedia/commons/1/1c/Ambulance_Interior_Details.jpg"
               alt="Interior medical equipment inside a Mobile Intensive Care Unit ambulance"
+              width={1200}
+              height={800}
               className="h-64 w-full object-cover"
             />
             <div className="p-5">

@@ -4,8 +4,18 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { RescueNetClient } from "@rescuenet/api-client";
 import type { RealtimeEventEnvelope, UserProfile } from "@rescuenet/shared-types";
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-export const WS_URL = process.env.NEXT_PUBLIC_WS_URL ?? "ws://localhost:8000";
+const ENV_API_URL = process.env.NEXT_PUBLIC_API_URL?.trim();
+export const API_URL = ENV_API_URL || "http://localhost:8000";
+export const WS_URL =
+  process.env.NEXT_PUBLIC_WS_URL?.trim() ||
+  API_URL.replace(/^https:/, "wss:").replace(/^http:/, "ws:");
+
+export function isProductionApiUnconfigured(): boolean {
+  if (ENV_API_URL) return false;
+  if (typeof window === "undefined") return false;
+  const host = window.location.hostname;
+  return host !== "localhost" && host !== "127.0.0.1";
+}
 
 const TOKEN_KEY = "rescuenet_web_access_token";
 const REFRESH_KEY = "rescuenet_web_refresh_token";

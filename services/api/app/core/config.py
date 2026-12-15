@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     jwt_refresh_token_expire_days: int = 7
 
     cors_origins: str = "http://localhost:3000,http://localhost:8081"
+    cors_origin_regex: str | None = r"https://.*\.vercel\.app"
 
     osrm_base_url: str = "https://router.project-osrm.org"
     osrm_timeout_seconds: float = 4.0
