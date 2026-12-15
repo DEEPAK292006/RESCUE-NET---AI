@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
 import { Button, Card, Input, StatusBadge } from "@/components/ui/Primitives";
-import { isProductionApiUnconfigured, useAuth } from "@/lib/api";
+import { useAuth } from "@/lib/api";
 import type { UserRole } from "@rescuenet/shared-types";
 
 const ROLE_DESTINATIONS: Record<UserRole, string> = {
@@ -57,11 +57,6 @@ export default function LoginPage() {
       </div>
 
       <Card className="w-full max-w-md">
-        {isProductionApiUnconfigured() && (
-          <div role="status" className="mb-4 rounded-lg border border-[#FDE68A] bg-[#FEF9EC] px-3 py-2 text-xs text-[#B7791F]">
-            Backend API URL is not set. Configure <code>NEXT_PUBLIC_API_URL</code> in Vercel Environment Variables to connect to FastAPI.
-          </div>
-        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();

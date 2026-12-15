@@ -13,13 +13,23 @@
   ],
   "scripts": {
     "typecheck:packages": "tsc --noEmit -p packages/shared-types/tsconfig.json && tsc --noEmit -p packages/validation/tsconfig.json && tsc --noEmit -p packages/api-client/tsconfig.json",
+    "typecheck:functions": "tsc --noEmit -p netlify/functions/tsconfig.json",
     "dev:web": "npm run dev --workspace=@rescuenet/web",
+    "build": "npm run build --workspace=@rescuenet/web",
     "build:web": "npm run build --workspace=@rescuenet/web",
     "lint:web": "npm run lint --workspace=@rescuenet/web",
     "typecheck:web": "npm run typecheck --workspace=@rescuenet/web",
-    "test:web": "npm run test --workspace=@rescuenet/web"
+    "test:web": "npm run test --workspace=@rescuenet/web",
+    "test:functions": "vitest run --config vitest.netlify.config.ts"
+  },
+  "dependencies": {
+    "jose": "^5.9.6",
+    "pg": "^8.13.3"
   },
   "devDependencies": {
+    "@netlify/functions": "^3.0.1",
+    "@netlify/plugin-nextjs": "^5.9.5",
+    "@types/pg": "^8.11.11",
     "typescript": "^5.8.2"
   }
 }

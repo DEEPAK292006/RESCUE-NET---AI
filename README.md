@@ -15,34 +15,39 @@ rescuenet-ai/
 ├── apps/
 │   ├── mobile/                 # Expo Router + React Native (iOS-first, Android-compatible)
 │   └── web/                    # Next.js App Router + Tailwind + shadcn/ui + Leaflet + Recharts
+├── netlify/
+│   └── functions/              # Unified Netlify serverless backend (/health, /api/v1/*) + exported RF model
 ├── services/
-│   ├── api/                    # Python FastAPI REST + WebSocket coordination API
-│   └── ai-engine/              # Reproducible ML preprocessing, training, evaluation & inference
+│   ├── api/                    # Reference Python FastAPI API (local dev & parity tests)
+│   └── ai-engine/              # Reproducible ML preprocessing, training, evaluation & RF JSON export
 ├── packages/
-│   ├── shared-types/           # Domain & OpenAPI-synchronized TypeScript contracts
-│   ├── validation/             # Zod schemas mirroring FastAPI Pydantic contracts
-│   └── api-client/             # Typed REST + WebSocket client with Idempotency-Key support
+│   ├── shared-types/           # Domain TypeScript contracts
+│   ├── validation/             # Zod schemas shared by web, mobile, and Netlify Functions
+│   └── api-client/             # Typed REST client with Idempotency-Key support
 ├── supabase/
 │   ├── migrations/             # PostgreSQL schema + Row Level Security (RLS) policies
 │   └── seed/                   # Demo Mode seed dataset
 ├── docs/                       # Complete architecture, research, AI, security, and test docs
-├── tests/                      # Cross-service integration & end-to-end tests
-└── scripts/                    # OpenAPI export, demo scenario runner, verification scripts
+├── tests/                      # Cross-service & Netlify Function integration tests
+├── scripts/                    # Verification and demo scenario scripts
+└── netlify.toml                # Single-platform Netlify build, plugin, and /api/v1/* routing config
 ```
 
-## Quick Start
+## Quick Start (Unified Netlify Architecture)
 
-1. Copy `.env.example` to `.env` (and service-specific `.env` files if needed).
-2. **Backend + AI Engine (Python):**
-   ```powershell
-   cd services/ai-engine; python -m pip install -e ".[dev]"
-   cd ../api; python -m pip install -e ".[dev]"
-   uvicorn app.main:app --reload --port 8000
-   ```
-3. **Web Platform (Next.js):**
+1. Copy `.env.example` to `.env` (leave `NEXT_PUBLIC_API_URL=` empty for same-origin Netlify routing).
+2. **Install & Verify Unified Web + Netlify Serverless API:**
    ```powershell
    npm install
-   npm run dev --workspace=@rescuenet/web
+   npm run build:web
+   npm run test:functions
+   npm run test:web
+   ```
+   Or deploy directly from Git (`main`) to Netlify using `netlify.toml` (see [Deployment](docs/DEPLOYMENT.md)).
+3. **Optional — Retrain & Re-export AI Model (Python):**
+   ```powershell
+   python -m rescuenet_ai.train
+   python -m rescuenet_ai.export_trees
    ```
 4. **Mobile App (Expo):**
    ```powershell

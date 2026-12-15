@@ -26,6 +26,7 @@ services/ai-engine/artifacts/*.joblib
 
 # Build outputs
 .next/
+.netlify/
 out/
 dist/
 build/

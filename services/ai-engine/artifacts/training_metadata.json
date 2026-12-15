@@ -1,7 +1,7 @@
 {
   "model_version": "1.0.0",
   "best_model_name": "random_forest_baseline",
-  "trained_at": "2026-12-15T09:27:59.035912+00:00",
+  "trained_at": "2026-12-15T11:09:25.560067+00:00",
   "seed": 2027,
   "feature_names": [
     "peak_linear_accel_mss",

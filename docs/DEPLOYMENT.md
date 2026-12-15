@@ -1,67 +1,86 @@
-# RescueNet AI — Deployment Guide
+# RescueNet AI — Netlify-Only Unified Deployment Guide
 
-## 1. Environment Configuration
+RescueNet AI deploys **exclusively on Netlify** from one Git repository (`DEEPAK292006/RESCUE-NET---AI`), one monorepo codebase, and one production URL.
 
-Copy `.env.example` to `.env` and populate secrets exclusively in server/CI environments. **Never** place `SUPABASE_SERVICE_ROLE_KEY` or `JWT_SECRET_KEY` into `NEXT_PUBLIC_*` or `EXPO_PUBLIC_*`.
+## 1. Unified Netlify Architecture (`netlify.toml`)
 
-The backend automatically normalizes standard `postgres://` or `postgresql://` connection strings (from Render, Railway, or Supabase) into `postgresql+asyncpg://`.
+- **Frontend (`apps/web`):** Built with `npm run build --workspace=@rescuenet/web` (`publish = "apps/web/.next"`) using `@netlify/plugin-nextjs`.
+- **Backend & API (`netlify/functions/api.ts`):** All REST endpoints (`/health`, `/api/v1/auth/*`, `/api/v1/ai/*`, `/api/v1/incidents/*`, `/api/v1/ambulances/*`, `/api/v1/hospitals/*`, `/api/v1/notifications/*`, `/api/v1/analytics/overview`, `/api/v1/admin/*`, `/api/v1/events`) are served through a single TypeScript Netlify Function on the same origin via forced `200` redirects in `netlify.toml`.
+- **AI Inference in Serverless (`netlify/functions/ai.ts`):** Runs native TypeScript Random Forest inference over the exported 200-tree model artifact (`netlify/functions/rf_model.json`, exported from `services/ai-engine` via `python -m rescuenet_ai.export_trees`) with zero Python runtime or bundle-size issues.
+- **Realtime Updates on Serverless:** `apps/web` polls same-origin `GET /api/v1/events?since=...` by default when deployed on Netlify (configurable WebSocket override via `NEXT_PUBLIC_WS_URL` only if running the standalone Python FastAPI server locally).
+- **Database Persistence (`netlify/functions/store.ts`):** Connects to any PostgreSQL / Supabase database via `DATABASE_URL` (`pg.Pool`), auto-seeding demo data on an empty database when `DEMO_MODE=true`. If `DATABASE_URL` is omitted in preview/demo mode, it falls back explicitly to an in-memory seeded demo store (`database: "in_memory_demo"` on `/health`).
 
 ---
 
-## 2. Option A — One-Command Docker Compose (Full Stack + PostgreSQL)
+## 2. Environment Variables (Netlify Site Settings)
 
+Configure these in **Netlify Site Configuration → Environment variables** (server-side variables are automatically excluded from Next.js browser bundles because they do not start with `NEXT_PUBLIC_`):
+
+### Required for Production
+- `JWT_SECRET_KEY`: Strong random secret (`>= 32` characters) used by `netlify/functions/auth.ts` (`HS256`).
+- `DATABASE_URL`: Standard PostgreSQL connection string (e.g. Supabase `postgresql://postgres:<PASSWORD>@db.<PROJECT>.supabase.co:5432/postgres`). Omit only for ephemeral in-memory Demo Mode previews.
+- `DEMO_MODE`: `true` for hackathon demos (`suppressed_demo` SMS behavior); `false` for non-demo production.
+
+### Optional / Integration Variables
+- `OSRM_BASE_URL`: Defaults to `https://router.project-osrm.org`.
+- `OSRM_TIMEOUT_SECONDS`: Defaults to `4`.
+- `HOSPITAL_CAPACITY_STALE_HOURS`: Defaults to `6`.
+- `NEXT_PUBLIC_DEMO_MODE`: `true` to show hackathon Demo Mode labels on the web portal.
+- `NEXT_PUBLIC_API_URL`: Leave **unset** (or empty) on Netlify so `apps/web` calls same-origin `/api/v1/*`.
+
+> **Security Rule:** Never expose `DATABASE_URL`, `JWT_SECRET_KEY`, or `SUPABASE_SERVICE_ROLE_KEY` in `NEXT_PUBLIC_*` or `EXPO_PUBLIC_*`.
+
+---
+
+## 3. PostgreSQL / Supabase Migration Setup
+
+Before pointing `DATABASE_URL` to a live PostgreSQL / Supabase database, apply the ordered SQL files in `supabase/migrations/`:
+
+1. `supabase/migrations/0001_initial_schema.sql` — creates validated enums, 16 core tables, UUID primary keys, foreign keys, indexes, and constraints.
+2. `supabase/migrations/0002_rls_policies.sql` — enables Row Level Security (RLS) and per-role policies.
+3. Optional seed: `supabase/seed/0001_demo_seed.sql` (the Netlify Function also auto-seeds demo records when `DEMO_MODE=true` and `hospitals` is empty).
+
+---
+
+## 4. Deploy to Netlify (Git Integration or CLI)
+
+### Option A — Git-Connected Continuous Deployment (Recommended)
+1. Push to `https://github.com/DEEPAK292006/RESCUE-NET---AI.git` (`main` branch).
+2. In Netlify Dashboard: **Add new site → Import an existing project → GitHub → `DEEPAK292006/RESCUE-NET---AI`**.
+3. Keep default root settings (automatically read from `netlify.toml`):
+   - **Base directory:** `.` (repository root)
+   - **Build command:** `npm run build --workspace=@rescuenet/web`
+   - **Publish directory:** `apps/web/.next`
+   - **Functions directory:** `netlify/functions`
+4. Add `JWT_SECRET_KEY`, `DATABASE_URL` (optional for demo mode), and `DEMO_MODE=true` under **Environment variables**.
+5. Trigger **Deploy site** and verify `https://<your-site>.netlify.app/health`.
+
+### Option B — Netlify CLI
 ```bash
-docker compose up --build
+npm install
+npx netlify login
+npx netlify link
+npx netlify deploy --build --prod
 ```
 
-This starts:
-- **`postgres`** (`postgres:16-alpine`) initialized with `supabase/migrations/0001_initial_schema.sql`
-- **`api`** (`services/api/Dockerfile`) with the trained AI model baked into the image on port `8000`
-- **`web`** (`apps/web/Dockerfile`) production Next.js build on port `3000`
-
 ---
 
-## 3. Option B — Render Blueprint (`render.yaml`)
+## 5. Refreshing the Exported AI Artifact (Optional)
 
-Connect the GitHub repository in Render and select **New → Blueprint**:
-- **`rescuenet-api`**: Python service installing `services/ai-engine` + `services/api`, running `python -m rescuenet_ai.train`, and serving FastAPI via `$PORT` with `/health` check.
-- **`rescuenet-web`**: Node service building and serving `@rescuenet/web`.
-- **`rescuenet-db`**: Managed PostgreSQL database wired automatically to `DATABASE_URL`.
-
-Update `CORS_ORIGINS` on `rescuenet-api` and `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_WS_URL` on `rescuenet-web` to match your assigned Render or Vercel hostnames.
-
----
-
-## 4. Option C — Railway (`railway.toml`) + Vercel (`apps/web/vercel.json`)
-
-### Backend on Railway
-Railway detects `railway.toml`, builds `services/api/Dockerfile` from repository root, runs `python -m rescuenet_ai.train`, and verifies `/health`.
-
-### Web Platform on Vercel
-1. Import the repository in Vercel and set **Root Directory** to `apps/web` (`apps/web/vercel.json` handles monorepo workspace install/build).
-2. Set public environment variables:
-   - `NEXT_PUBLIC_API_URL=https://<your-api-domain>`
-   - `NEXT_PUBLIC_WS_URL=wss://<your-api-domain>`
-   - `NEXT_PUBLIC_DEMO_MODE=true` (for hackathon demos)
-
----
-
-## 5. Supabase Database Setup
-
-Apply the ordered SQL migrations in `supabase/migrations/`:
-1. `0001_initial_schema.sql` — creates enums, core tables (including `idempotency_records`), indexes, and constraints.
-2. `0002_rls_policies.sql` — enables Row Level Security and creates per-role policies.
-3. Optional Demo Mode seed: `supabase/seed/0001_demo_seed.sql` (FastAPI also seeds demo accounts automatically on startup when `DEMO_MODE=true` and the database is empty).
-
----
-
-## 6. Mobile Development & Store Builds (Expo EAS)
-
-`apps/mobile/eas.json` defines `development`, `preview`, and `production` profiles:
+If you retrain models in `services/ai-engine`, re-export `netlify/functions/rf_model.json` before pushing:
 
 ```bash
-cd apps/mobile
-eas build --platform all --profile preview
+python -m rescuenet_ai.train
+python -m rescuenet_ai.export_trees
 ```
 
-> **Note:** Foreground 20 Hz sensor monitoring runs in standard Expo dev builds; high-frequency (`>= 100 Hz`) Android background capture requires a custom native Expo Module build.
+---
+
+## 6. Mobile App Connection (`apps/mobile`)
+
+In `apps/mobile`, point `EXPO_PUBLIC_API_URL` directly to your single unified Netlify URL:
+
+```text
+EXPO_PUBLIC_API_URL=https://<your-site>.netlify.app
+EXPO_PUBLIC_DEMO_MODE=true
+```

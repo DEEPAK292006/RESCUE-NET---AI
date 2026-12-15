@@ -1,20 +1,15 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { RescueNetClient } from "@rescuenet/api-client";
 import type { RealtimeEventEnvelope, UserProfile } from "@rescuenet/shared-types";
 
 const ENV_API_URL = process.env.NEXT_PUBLIC_API_URL?.trim();
-export const API_URL = ENV_API_URL || "http://localhost:8000";
-export const WS_URL =
-  process.env.NEXT_PUBLIC_WS_URL?.trim() ||
-  API_URL.replace(/^https:/, "wss:").replace(/^http:/, "ws:");
+export const API_URL = ENV_API_URL ?? "";
+export const WS_URL = process.env.NEXT_PUBLIC_WS_URL?.trim() || "";
 
 export function isProductionApiUnconfigured(): boolean {
-  if (ENV_API_URL) return false;
-  if (typeof window === "undefined") return false;
-  const host = window.location.hostname;
-  return host !== "localhost" && host !== "127.0.0.1";
+  return false;
 }
 
 const TOKEN_KEY = "rescuenet_web_access_token";
@@ -105,50 +100,99 @@ export function useAuth() {
 
 export function useRealtimeEvents(onEvent: (evt: RealtimeEventEnvelope) => void) {
   const [connected, setConnected] = useState(false);
+  const onEventRef = useRef(onEvent);
+  onEventRef.current = onEvent;
 
   useEffect(() => {
     const token = getWebToken();
     if (!token || typeof window === "undefined") return;
 
-    let ws: WebSocket | null = null;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-    let pingTimer: ReturnType<typeof setInterval> | null = null;
     let closedByUser = false;
 
-    const connect = () => {
-      const url = `${WS_URL.replace(/\/+$/, "")}/ws/events?token=${encodeURIComponent(token)}`;
-      ws = new WebSocket(url);
-      ws.onopen = () => {
-        setConnected(true);
-        pingTimer = setInterval(() => {
-          if (ws?.readyState === WebSocket.OPEN) ws.send("ping");
-        }, 20000);
+    if (WS_URL) {
+      let ws: WebSocket | null = null;
+      let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+      let pingTimer: ReturnType<typeof setInterval> | null = null;
+
+      const connect = () => {
+        const url = `${WS_URL.replace(/\/+$/, "")}/ws/events?token=${encodeURIComponent(token)}`;
+        ws = new WebSocket(url);
+        ws.onopen = () => {
+          setConnected(true);
+          pingTimer = setInterval(() => {
+            if (ws?.readyState === WebSocket.OPEN) ws.send("ping");
+          }, 20000);
+        };
+        ws.onmessage = (msg) => {
+          try {
+            const data = JSON.parse(msg.data) as RealtimeEventEnvelope;
+            if (data.event_type) onEventRef.current(data);
+          } catch {
+            // Ignore malformed keepalive frames
+          }
+        };
+        ws.onclose = () => {
+          setConnected(false);
+          if (pingTimer) clearInterval(pingTimer);
+          if (!closedByUser) {
+            reconnectTimer = setTimeout(connect, 3000);
+          }
+        };
       };
-      ws.onmessage = (msg) => {
-        try {
-          const data = JSON.parse(msg.data) as RealtimeEventEnvelope;
-          if (data.event_type) onEvent(data);
-        } catch {
-          // Ignore malformed keepalive frames
-        }
-      };
-      ws.onclose = () => {
-        setConnected(false);
+
+      connect();
+      return () => {
+        closedByUser = true;
         if (pingTimer) clearInterval(pingTimer);
-        if (!closedByUser) {
-          reconnectTimer = setTimeout(connect, 3000);
-        }
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        ws?.close();
       };
+    }
+
+    let cursor = new Date().toISOString();
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+
+    const poll = async () => {
+      try {
+        const currentToken = getWebToken();
+        if (!currentToken) {
+          setConnected(false);
+          return;
+        }
+        const base = API_URL.replace(/\/+$/, "");
+        const res = await fetch(`${base}/api/v1/events?since=${encodeURIComponent(cursor)}`, {
+          headers: { Authorization: `Bearer ${currentToken}` },
+        });
+        if (!res.ok) {
+          setConnected(false);
+          return;
+        }
+        const data = (await res.json()) as {
+          events?: RealtimeEventEnvelope[];
+          server_time?: string;
+        };
+        if (!closedByUser) {
+          setConnected(true);
+          if (data.server_time) cursor = data.server_time;
+          for (const evt of data.events ?? []) {
+            if (evt.event_type) onEventRef.current(evt);
+          }
+        }
+      } catch {
+        if (!closedByUser) setConnected(false);
+      }
     };
 
-    connect();
+    void poll();
+    pollTimer = setInterval(() => {
+      void poll();
+    }, 5000);
+
     return () => {
       closedByUser = true;
-      if (pingTimer) clearInterval(pingTimer);
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      ws?.close();
+      if (pollTimer) clearInterval(pollTimer);
     };
-  }, [onEvent]);
+  }, []);
 
   return { connected };
 }

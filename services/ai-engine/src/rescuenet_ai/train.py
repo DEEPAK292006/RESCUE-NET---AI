@@ -23,23 +23,8 @@ from sklearn.preprocessing import LabelEncoder, StandardScaler
 from xgboost import XGBClassifier
 
 from rescuenet_ai.dataset import generate_controlled_synthetic_dataset
+from rescuenet_ai.model_wrapper import EncodedModelWrapper
 from rescuenet_ai.preprocessing import CLASSES, FEATURE_NAMES, build_feature_windows
-
-
-class EncodedModelWrapper:
-    """Wraps a scikit-learn/XGBoost estimator with LabelEncoder so classes_ are string labels."""
-
-    def __init__(self, pipeline: Pipeline, encoder: LabelEncoder) -> None:
-        self.pipeline = pipeline
-        self.encoder = encoder
-        self.classes_ = list(encoder.classes_)
-
-    def predict(self, X: np.ndarray) -> np.ndarray:
-        idx = self.pipeline.predict(X)
-        return self.encoder.inverse_transform(idx)
-
-    def predict_proba(self, X: np.ndarray) -> np.ndarray:
-        return self.pipeline.predict_proba(X)
 
 
 def evaluate_predictions(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, Any]:

@@ -38,45 +38,68 @@ def extract_window_summary_features(samples: list[dict[str, Any]], sampling_hz: 
     """Compute physical and statistical window features matching ai-engine preprocessing."""
     import numpy as np
 
-    ax = np.array([float(s["accel_x"]) for s in samples], dtype=np.float64)
-    ay = np.array([float(s["accel_y"]) for s in samples], dtype=np.float64)
-    az = np.array([float(s["accel_z"]) for s in samples], dtype=np.float64)
+    ax = np.clip(np.array([float(s["accel_x"]) for s in samples], dtype=np.float64), -200.0, 200.0)
+    ay = np.clip(np.array([float(s["accel_y"]) for s in samples], dtype=np.float64), -200.0, 200.0)
+    az = np.clip(np.array([float(s["accel_z"]) for s in samples], dtype=np.float64), -200.0, 200.0)
+    az_dyn = az - 9.80665
 
-    # Linear acceleration magnitude removing nominal 1g on vertical axis or total magnitude delta
+    # Linear acceleration magnitude removing nominal 1g on vertical axis
     accel_mag = np.sqrt(ax**2 + ay**2 + az**2)
-    lin_accel_mag = np.sqrt(ax**2 + ay**2 + (az - 9.80665) ** 2)
+    lin_accel_mag = np.sqrt(ax**2 + ay**2 + az_dyn**2)
     peak_linear_accel = float(np.max(lin_accel_mag))
     mean_accel_mag = float(np.mean(accel_mag))
     std_accel_mag = float(np.std(accel_mag))
+    p95_linear_accel = float(np.percentile(lin_accel_mag, 95))
+    rms_linear_accel = float(np.sqrt(np.mean(lin_accel_mag**2)))
 
-    dt = 1.0 / max(sampling_hz, 1.0)
-    jerk = np.abs(np.diff(lin_accel_mag)) / dt if len(lin_accel_mag) > 1 else np.array([0.0])
+    t_ms = np.array([float(s.get("t_ms") or (idx * 1000.0 / max(sampling_hz, 1.0))) for idx, s in enumerate(samples)], dtype=np.float64)
+    if len(t_ms) > 1:
+        dt_ms_arr = np.diff(t_ms)
+        dt_clean_ms = np.where(dt_ms_arr > 1.0, dt_ms_arr, 1000.0 / max(sampling_hz, 1.0))
+        dt_mean_ms = float(np.mean(dt_clean_ms))
+        dt_sec = dt_clean_ms / 1000.0
+    else:
+        dt_mean_ms = 1000.0 / max(sampling_hz, 1.0)
+        dt_sec = np.array([dt_mean_ms / 1000.0], dtype=np.float64)
+
+    jerk = np.abs(np.diff(lin_accel_mag)) / dt_sec if len(lin_accel_mag) > 1 else np.array([0.0])
     max_jerk = float(np.max(jerk))
 
-    gx = np.array([float(s.get("gyro_x") or 0.0) for s in samples], dtype=np.float64)
-    gy = np.array([float(s.get("gyro_y") or 0.0) for s in samples], dtype=np.float64)
-    gz = np.array([float(s.get("gyro_z") or 0.0) for s in samples], dtype=np.float64)
+    gx = np.clip(np.array([float(s.get("gyro_x") or 0.0) for s in samples], dtype=np.float64), -50.0, 50.0)
+    gy = np.clip(np.array([float(s.get("gyro_y") or 0.0) for s in samples], dtype=np.float64), -50.0, 50.0)
+    gz = np.clip(np.array([float(s.get("gyro_z") or 0.0) for s in samples], dtype=np.float64), -50.0, 50.0)
     gyro_mag = np.sqrt(gx**2 + gy**2 + gz**2)
     max_gyro = float(np.max(gyro_mag))
     mean_gyro = float(np.mean(gyro_mag))
+    std_gyro = float(np.std(gyro_mag))
 
     speeds = [float(s["speed_mps"]) for s in samples if s.get("speed_mps") is not None]
     mean_speed = float(np.mean(speeds)) if speeds else 0.0
+    min_speed = float(np.min(speeds)) if speeds else 0.0
     speed_drop = float(max(speeds[0] - speeds[-1], 0.0)) if len(speeds) >= 2 else 0.0
 
-    # High-impact sample count (>20 m/s^2 linear accel)
     high_impact_count = float(np.sum(lin_accel_mag >= 20.0))
+    moderate_impact_count = float(np.sum((lin_accel_mag >= 8.0) & (lin_accel_mag < 20.0)))
 
     return {
         "peak_linear_accel_mss": peak_linear_accel,
         "mean_accel_mag_mss": mean_accel_mag,
         "std_accel_mag_mss": std_accel_mag,
+        "p95_linear_accel_mss": p95_linear_accel,
         "max_jerk_mss_s": max_jerk,
+        "rms_linear_accel_mss": rms_linear_accel,
         "max_gyro_rps": max_gyro,
         "mean_gyro_rps": mean_gyro,
+        "std_gyro_rps": std_gyro,
         "mean_speed_mps": mean_speed,
+        "min_speed_mps": min_speed,
         "speed_drop_mps": speed_drop,
         "high_impact_samples": high_impact_count,
+        "moderate_impact_samples": moderate_impact_count,
+        "accel_x_abs_max": float(np.max(np.abs(ax))),
+        "accel_y_abs_max": float(np.max(np.abs(ay))),
+        "accel_z_dyn_abs_max": float(np.max(np.abs(az_dyn))),
+        "dt_mean_ms": dt_mean_ms,
     }
 
 

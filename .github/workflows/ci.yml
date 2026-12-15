@@ -36,14 +36,16 @@ jobs:
           cache: npm
       - name: Install Node workspaces
         run: npm ci
-      - name: Typecheck shared packages, web, and mobile
+      - name: Typecheck shared packages, Netlify functions, web, and mobile
         run: |
           npm run typecheck:packages
+          npm run typecheck:functions
           npm run typecheck:web
           npm run typecheck --workspace=@rescuenet/mobile
-      - name: Run Vitest unit tests
+      - name: Run Vitest unit and Netlify integration tests
         run: |
           npm run test:web
+          npm run test:functions
           npm run test --workspace=@rescuenet/mobile
       - name: Lint and build Next.js web app
         run: |

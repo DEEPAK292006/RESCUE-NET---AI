@@ -14,7 +14,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { Button, StatusBadge, cn } from "@/components/ui/Primitives";
-import { isProductionApiUnconfigured, useAuth } from "@/lib/api";
+import { useAuth } from "@/lib/api";
 import type { UserRole } from "@rescuenet/shared-types";
 
 interface NavItem {
@@ -123,7 +123,7 @@ export function DashboardShell({
             <StatusBadge tone="amber">DEMO MODE · SIMULATED</StatusBadge>
             <StatusBadge tone={wsConnected ? "green" : "neutral"}>
               {wsConnected ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-              {wsConnected ? "Realtime Connected" : "Polling / Reconnecting"}
+              {wsConnected ? "Live Sync Active" : "Sync Reconnecting"}
             </StatusBadge>
           </div>
         </header>
@@ -145,12 +145,6 @@ export function DashboardShell({
             );
           })}
         </nav>
-
-        {isProductionApiUnconfigured() && (
-          <div className="border-b border-[#FDE68A] bg-[#FEF9EC] px-6 py-2 text-xs text-[#B7791F]">
-            Backend URL not configured: set <code>NEXT_PUBLIC_API_URL</code> in Vercel Project Settings → Environment Variables.
-          </div>
-        )}
 
         <main className="flex-1 p-6">{children}</main>
       </div>
