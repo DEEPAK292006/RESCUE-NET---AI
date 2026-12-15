@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "RescueNet AI",
+    "slug": "rescuenet-ai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "rescuenet",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "org.rescuenet.ai",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "RescueNet AI uses GPS to attach location coordinates and speed to emergency alerts.",
+        "NSMotionUsageDescription": "RescueNet AI reads motion sensors while active to detect possible severe impacts."
+      }
+    },
+    "android": {
+      "package": "org.rescuenet.ai",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "POST_NOTIFICATIONS",
+        "HIGH_SAMPLING_RATE_SENSORS"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "RescueNet AI uses your location to report crash coordinates to responders."
+        }
+      ]
+    ]
+  }
+}

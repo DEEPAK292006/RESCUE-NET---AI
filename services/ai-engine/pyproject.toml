@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rescuenet-ai-engine"
+version = "1.0.0"
+description = "RescueNet AI Crash Detection Preprocessing, Training, Evaluation & Inference Engine"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=2.0.0",
+  "pandas>=2.2.0",
+  "scikit-learn>=1.5.0",
+  "xgboost>=2.1.0",
+  "joblib>=1.4.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3.4",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

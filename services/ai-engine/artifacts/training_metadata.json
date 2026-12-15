@@ -1,0 +1,44 @@
+{
+  "model_version": "1.0.0",
+  "best_model_name": "random_forest_baseline",
+  "trained_at": "2026-12-15T09:27:59.035912+00:00",
+  "seed": 2027,
+  "feature_names": [
+    "peak_linear_accel_mss",
+    "mean_accel_mag_mss",
+    "std_accel_mag_mss",
+    "p95_linear_accel_mss",
+    "max_jerk_mss_s",
+    "rms_linear_accel_mss",
+    "max_gyro_rps",
+    "mean_gyro_rps",
+    "std_gyro_rps",
+    "mean_speed_mps",
+    "min_speed_mps",
+    "speed_drop_mps",
+    "high_impact_samples",
+    "moderate_impact_samples",
+    "accel_x_abs_max",
+    "accel_y_abs_max",
+    "accel_z_dyn_abs_max",
+    "dt_mean_ms"
+  ],
+  "classes": [
+    "normal_movement",
+    "sudden_braking",
+    "rough_road_impact",
+    "possible_collision"
+  ],
+  "total_windows": 720,
+  "train_windows": 540,
+  "test_windows": 180,
+  "train_groups_count": 180,
+  "test_groups_count": 60,
+  "class_distribution": {
+    "normal_movement": 299,
+    "sudden_braking": 171,
+    "rough_road_impact": 122,
+    "possible_collision": 128
+  },
+  "dataset_provenance": "Synthetic controlled physics-grounded dataset (240 recordings across 4 classes, group-split by recording_id). Real-world crash recall is NOT established by synthetic metrics."
+}

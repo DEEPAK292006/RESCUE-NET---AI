@@ -1,0 +1,22 @@
+{
+  "name": "rescuenet-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "RescueNet AI — Road Accident Detection & Emergency Response Coordination Platform",
+  "workspaces": [
+    "packages/*",
+    "apps/web",
+    "apps/mobile"
+  ],
+  "scripts": {
+    "typecheck:packages": "tsc --noEmit -p packages/shared-types/tsconfig.json && tsc --noEmit -p packages/validation/tsconfig.json && tsc --noEmit -p packages/api-client/tsconfig.json",
+    "dev:web": "npm run dev --workspace=@rescuenet/web",
+    "build:web": "npm run build --workspace=@rescuenet/web",
+    "lint:web": "npm run lint --workspace=@rescuenet/web",
+    "typecheck:web": "npm run typecheck --workspace=@rescuenet/web",
+    "test:web": "npm run test --workspace=@rescuenet/web"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2"
+  }
+}

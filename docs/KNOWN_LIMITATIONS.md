@@ -1,0 +1,9 @@
+# RescueNet AI — Known Limitations & Disclosures
+
+1. **Not Certified Crash Detection:** The ML models in `services/ai-engine` are experimental and trained on controlled synthetic recordings. Synthetic evaluation metrics (`1.000` RF/XGBoost on held-out synthetic recordings) do not guarantee real-world crash recall or low false-positive rates on potholes, phone drops, or off-road riding.
+2. **No Official Emergency Dispatch Integration:** RescueNet AI does not interface with 911/112/PSAP CAD networks, government ambulance fleets, or certified medical dispatch protocols.
+3. **No Live Hospital EMR/Bed Feed:** Hospital bed counts in Demo Mode are simulated (`is_simulated = true`). Facilities without a verified timestamped integration display `"Unknown / Not connected"` or `"Stale (>6h)"`.
+4. **No Medical Diagnosis:** First-aid content in the mobile app is static reviewed reference material (IFRC / WHO BEC principles), and AI incident summaries only restate recorded sensor evidence.
+5. **Routing & Traffic Estimates:** OSRM provides road-network distance and free-flow duration estimates when reachable, and falls back to an explicitly labelled `straight_line_fallback` (`45 km/h` conservative speed) when offline. Live traffic congestion is never fabricated.
+6. **Mobile OS Background Limits:** iOS suspends JavaScript-driven Expo sensor polling when backgrounded; RescueNet AI accurately updates status to inactive rather than falsely claiming background protection. Sustained `>= 100 Hz` background capture on Android requires a native foreground-service module build rather than Expo Go.
+7. **Unavailable Reference Repository:** Reference Repo 6 (`https://github.com/Theani7/emergency-route-coordinator`) returned `404 Not Found` during Phase 1 inspection; RescueNet AI's OSRM routing subsystem was engineered independently.
